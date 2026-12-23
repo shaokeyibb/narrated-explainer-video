@@ -2,7 +2,7 @@
 
 在仓库或已安装 Skill 根目录运行 `python scripts/new_project.py 项目目录`。它会复制 Web 模板、分镜表和制作约定；加 `--with-sound` 会带上可选试听音频及署名。也可以手动复制 [starter 文件夹](../assets/starter)。样例题材是「平均响应时间相同，为什么仍有人等得更久」。两组各四个虚构观测值，平均都是 200 ms，最长分别是 200 和 500 ms；这些数字仅用于演示比较法。
 
-直接打开 `index.html` 可播放、拖动、开关字幕、载入本地剪后音轨。未载入音频时走预览时钟。时序和字幕在 `project.js`，Canvas 图解及横竖封面构图在 `film.js`。以新题材改写两者，再按受众调整配色、字号和分辨率。样例时长 16 秒、30 fps，逻辑画布为 1280×720，只供检查工具。正式片使用自己的时间表。示例封面单独构图；换标题后在手机缩略图中检查断行和留白。
+直接打开 `index.html` 可播放、拖动、开关字幕、载入本地剪后音轨。未载入音频时走预览时钟。时序和字幕在 `project.js`，Canvas 图解在 `film.js`，封面构图在 `cover.cjs`。以新题材改写三者，再按受众调整配色、字号和分辨率。样例时长 16 秒、30 fps，逻辑画布为 1280×720，只供检查工具。正式片使用自己的时间表。示例封面单独构图；换文案后看导出提示和 `covers/list-preview.png`。
 
 可单独取用 [motion.js](../assets/starter/motion.js) 中的动画函数。用 `ramp(t, wordTime, .35)` 和 `reveal(ctx, amount, draw)` 让字与线跟随同一词点。跨镜保留主体时，用 `matchRect(t, start, duration, from, to)` 得到当前构图的位置与大小。引线用 `leaderEndpoints(主体框, 标签框, 净空像素)` 计算两端；返回 null 时略去连线。若路径上还有第三个标签，改道或用成对符号。所有框都用最终画布像素的 `{x,y,w,h}`。
 
@@ -10,6 +10,8 @@
 
 - project-brief.json 记录本片要求与已批准决定。它供制作时读取；按这些决定更新实际绘图及音频参数。
 - project.js 保存标题、简介、章节及 summary、字幕、帧率、剪后时长、事件时间与声音署名。theme 覆盖纸色、文字色和图形强调色；深色方案要同时核验全部图形与字幕的对比度。
+- covers 每项是一个钩子：lead 与 big 是封面文案，title 是配套标题，layout 选 sheet（纸面）或 badge（色牌），bg 与 ray 是底色和放射纹。cover 指定主推的 id，成片标题跟随它。coverTag 是横图左下的主题标签，留空则不画。
+- hero 填透明 PNG 路径可换成人物或物品，focus 用原图像素 `[x,y,宽,高]` 框出头部，含发型和耳朵。身体朝下出画，所以原图底边要裁平。不填 hero 时使用代码绘制的示例闹钟，mood 可取 shock、blank、puzzle。
 - coverProfiles 可选任意数量的画幅。每项有唯一 id、像素 w/h、safe 的左上右下比例、crop 的宽高比。封面函数按选定画幅生成独立构图。coverFormat 可取 png 或 jpeg。
 - film.js 是当前例子的具体场景。新主题需重写图示与标签；修改视频宽高比时重排场景并更新导出的 W/H 及 index.html 的画布大小。封面比例独立于视频画幅。
 - 修改标题或字号后核验真实字宽；替换数组数据时同步调整旁白和图示中的数值标签。
@@ -36,7 +38,7 @@
 
 ## 制作并导出
 
-在复制出来的 starter 中使用 Node.js 22+ 安装列出的绘图库。FFmpeg 与 FFprobe 放入 PATH，或分别设置 `FFMPEG`、`FFPROBE` 完整路径。用与命令所在系统一致的路径调用。指定中文字体时，`FILM_FONT`、`FILM_FONT_BOLD` 指向有权使用的字体文件，浏览器另行确认字宽；渲染器使用字体别名 Film Sans。工程包携带可分发字体或注明安装要求。
+在复制出来的 starter 中使用 Node.js 22+ 安装列出的绘图库。FFmpeg 与 FFprobe 放入 PATH，或分别设置 `FFMPEG`、`FFPROBE` 完整路径。用与命令所在系统一致的路径调用。指定中文字体时，`FILM_FONT`、`FILM_FONT_BOLD` 指向有权使用的字体文件，封面大字可另给 `FILM_FONT_BLACK`，浏览器另行确认字宽；渲染器使用字体别名 Film Sans。工程包携带可分发字体或注明安装要求。
 
 ```sh
 npm ci
@@ -44,7 +46,7 @@ node export.cjs materials out
 node export.cjs movie mixed.m4a out/full.mp4
 ```
 
-`materials` 写出与烧录一致的 SRT、选定的平台封面、安全区预览、逐章起止与介绍（chapters-detailed.txt）、含署名的投稿简介（upload-description.txt）。为新工程填写 project.description、chapters[].summary 和实际署名，按[投稿规格](publishing.md)复查当前发布入口；`movie` 需要时长匹配的剪后音频，先生成纯视频，再映射连续音轨和章节。把实际使用素材的署名写入 project.credits 和发布说明。改为自己的镜头时，只引用剪后秒数，确保从任意帧开始绘制和从头播放结果相同。正式长片宜分段落盘再合并，详见[交付验收](verification.md)。
+`materials` 写出与烧录一致的 SRT、主推封面与安全区预览、`covers/` 下每个钩子的全套画幅、手机列表对照图（covers/list-preview.png）、封面与标题配对（titles.txt）、逐章起止与介绍（chapters-detailed.txt）、含署名的投稿简介（upload-description.txt）。为新工程填写 covers、project.description、chapters[].summary 和实际署名，按[投稿规格](publishing.md)复查当前发布入口；`movie` 需要时长匹配的剪后音频，先生成纯视频，再映射连续音轨和章节。把实际使用素材的署名写入 project.credits 和发布说明。改为自己的镜头时，只引用剪后秒数，确保从任意帧开始绘制和从头播放结果相同。正式长片宜分段落盘再合并，详见[交付验收](verification.md)。
 
 ## 配乐和成片检查
 

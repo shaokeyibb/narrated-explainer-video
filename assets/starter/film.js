@@ -80,36 +80,7 @@
     }
     ctx.restore();
   }
-  function cover(ctx,width,height) {
-    const portrait=height>width;
-    ctx.fillStyle=C.paper;ctx.fillRect(0,0,width,height);
-    const u=width/(portrait?720:1280);ctx.save();ctx.scale(u,u);
-    const lines=project.coverLines;
-    lines.forEach((s,i)=>label(ctx,s,portrait?54:82,(portrait?245:236)+i*(portrait?90:81),portrait?69:63,C.ink,'left',700));
-    const x=portrait?73:705,y=portrait?624:241;
-    for(let i=0;i<2;i++){
-      const col=i?C.violet:C.teal, yy=y+i*116;
-      clock(ctx,x+32,yy+15,23,i?.85:.35,col);
-      box(ctx,x+87,yy,portrait?430:350,25,C.grid);
-      box(ctx,x+87,yy,(portrait?430:350)*longest[i]/scaleMax,25,col);
-    }
-    ctx.restore();
-  }
-  const coverDesign = {
-    profiles:project.coverProfiles, format:project.coverFormat,
-    paper:C.paper, ink:C.ink, accent:C.violet, font:face,
-    wide:project.coverLines, tall:project.coverLines, emphasis:1,
-    artBounds:[0,0,520,205],
-    drawArt(ctx) {
-      longest.forEach((value,i)=>{
-        const col=i?C.violet:C.teal, y=48+i*107;
-        clock(ctx,35,y,26,i?.85:.35,col);
-        box(ctx,95,y-13,405,26,C.grid);
-        box(ctx,95,y-13,405*value/scaleMax,26,col);
-      });
-    }
-  };
-  const api={W,H,draw,cover,coverDesign};
+  const api={W,H,draw};
   if(typeof module!=='undefined' && module.exports)module.exports=api;
   else host.explainer=api;
 })(globalThis);

@@ -2,54 +2,16 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const profiles = [
-  {id:'16x9', w:3840, h:2160, safe:[.16,.12,.84,.82], crop:[4,3]},
-  {id:'4x3', w:1600, h:1200, safe:[.09,.19,.91,.81], crop:[16,9]},
-  {id:'3x4', w:1080, h:1440, safe:[.09,.16,.86,.81], crop:[1,1]},
-  {id:'9x16', w:2160, h:3840, safe:[.09,.24,.82,.75], crop:[1,1]}
+  {id:'16x9', w:3840, h:2160, safe:[.14,.06,.86,.94], crop:[4,3]},
+  {id:'4x3', w:1600, h:1200, safe:[.05,.14,.95,.86], crop:[16,9]},
+  {id:'3x4', w:1080, h:1440, safe:[.07,.14,.93,.86], crop:[1,1]},
+  {id:'9x16', w:2160, h:3840, safe:[.07,.235,.86,.765], crop:[1,1]}
 ];
 function safeRect(p) {
   const [l,t,r,b] = p.safe;
   return {x:Math.ceil(l*p.w), y:Math.ceil(t*p.h), w:Math.floor(r*p.w)-Math.ceil(l*p.w), h:Math.floor(b*p.h)-Math.ceil(t*p.h)};
 }
-function drawCover(ctx,p,design) {
-  const box=safeRect(p);
-  ctx.fillStyle=design.paper;
-  ctx.fillRect(0,0,p.w,p.h);
-  ctx.save();
-  ctx.translate(box.x,box.y);
-  const wide=box.w>box.h*1.4;
-  const textW=wide?box.w*.47:box.w;
-  const textH=wide?box.h:box.h*.45;
-  const lines=wide?design.wide:design.tall;
-  let size=textH/(lines.length+1);
-  ctx.font='700 '+size+'px '+design.font;
-  const longest=Math.max(...lines.map(s=>ctx.measureText(s).width));
-  size=Math.min(size,size*textW*.95/longest);
-  ctx.font='700 '+size+'px '+design.font;
-  ctx.textAlign='left';ctx.textBaseline='middle';
-  const leading=size*1.14;
-  const mid=(wide?textH*.50:textH*.52)+(design.kicker?size*.28:0);
-  if(design.kicker){
-    ctx.font='700 '+size*.46+'px '+design.font;
-    ctx.fillStyle=design.accent;
-    ctx.fillText(design.kicker,textW*.02,mid-(lines.length-1)*leading/2-size*.94);
-    ctx.font='700 '+size+'px '+design.font;
-  }
-  lines.forEach((line,i)=>{
-    ctx.fillStyle=i===design.emphasis?design.accent:design.ink;
-    ctx.fillText(line,textW*.02, mid+(i-(lines.length-1)/2)*leading);
-  });
-  const art=wide?{x:box.w*.49,y:0,w:box.w*.51,h:box.h}:{x:0,y:textH,w:box.w,h:box.h-textH};
-  const [x,y,w,h]=design.artBounds;
-  const scale=.97*Math.min(art.w/w,art.h/h);
-  ctx.translate(art.x+(art.w-w*scale)/2,art.y+(art.h-h*scale)/2);
-  ctx.scale(scale,scale);
-  ctx.translate(-x,-y);
-  ctx.beginPath();ctx.rect(x,y,w,h);ctx.clip();
-  design.drawArt(ctx);
-  ctx.restore();
-}
-function writeCovers(dir,createCanvas,design,paint=drawCover) {
+function writeCovers(dir,createCanvas,design,paint) {
   const selected=design.profiles??profiles;
   if(!Array.isArray(selected)||!selected.length) throw Error('Choose at least one cover profile');
   const ids=new Set();
@@ -95,6 +57,35 @@ function writeCovers(dir,createCanvas,design,paint=drawCover) {
   });
   fs.writeFileSync(path.join(dir,'safe-area-preview.png'),sheet.toBuffer('image/png'));
 }
+// 手机列表对照：各变体配自己的标题，浅色和深色背景各一排。横图约 250、竖图 140、最小 100 px 宽。
+function writeListPreview(dir,createCanvas,project,paint) {
+  const all=project.coverProfiles??profiles, wide=all.filter(p=>p.w>p.h).sort((a,b)=>a.w/a.h-b.w/b.h), tall=all.filter(p=>p.w<=p.h).sort((a,b)=>b.w/b.h-a.w/a.h);
+  const main=wide[0]??tall[0], mini=wide.at(-1)??main, side=wide.length?tall[0]:undefined, z=2;
+  const mainH=250*main.h/main.w, sideH=side?140*side.h/side.w:0, miniH=100*mini.h/mini.w, row=mainH+112+Math.max(sideH,miniH);
+  const c=createCanvas((30+280*project.covers.length)*z,row*2*z), g=c.getContext('2d');
+  g.scale(z,z);g.textAlign='left';g.textBaseline='alphabetic';
+  const thumb=(p,x,y,w,variant)=>{g.save();g.translate(x,y);g.scale(w/p.w,w/p.w);paint(g,p,{variant});g.restore();};
+  [['#f1f2f3','#18191c','#6b7078'],['#17181a','#e7e9eb','#9aa0a8']].forEach(([bg,ink,muted],k)=>{
+    const top=row*k;g.fillStyle=bg;g.fillRect(0,top,c.width,row);
+    project.covers.forEach((v,i)=>{
+      const x=30+280*i;
+      g.font='700 13px "Film Sans", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif';g.fillStyle=muted;
+      g.fillText(v.id+(v.id===project.cover?' · 主推':''),x,top+24);
+      thumb(main,x,top+34,250,v.id);
+      g.font='500 15px "Film Sans", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif';g.fillStyle=ink;
+      const lines=[''];for(const ch of v.title){if(g.measureText(lines.at(-1)+ch).width>250)lines.push('');lines[lines.length-1]+=ch;}
+      lines.slice(0,2).forEach((s,n)=>g.fillText(n===1&&lines.length>2?s.slice(0,-1)+'…':s,x,top+mainH+57+n*21));
+      const y=top+mainH+96;
+      if(side)thumb(side,x,y,140,v.id);
+      thumb(mini,x+(side?150:0),y,100,v.id);
+    });
+  });
+  fs.writeFileSync(path.join(dir,'list-preview.png'),c.toBuffer('image/png'));
+}
+function writeTitles(dir,{covers,cover}) {
+  fs.writeFileSync(path.join(dir,'titles.txt'),covers.map(v=>
+    v.id+(v.id===cover?'（主推）':'')+'  封面：'+v.lead+' / '+v.big.replace(/\n/g,' ')+'\n标题：'+v.title).join('\n\n')+'\n');
+}
 function stamp(seconds,precise=false) {
   const ms=Math.round(seconds*1000),s=precise?Math.floor(ms/1000):Math.round(ms/1000);
   const hours=Math.floor(s/3600);
@@ -116,4 +107,4 @@ function writeCopy(dir,{description,chapters,duration,credits}) {
   if(credits?.trim()) sections.push(credits.trim());
   fs.writeFileSync(path.join(dir,'upload-description.txt'),sections.join('\n\n')+'\n');
 }
-module.exports={profiles,safeRect,drawCover,writeCovers,writeCopy};
+module.exports={profiles,safeRect,writeCovers,writeListPreview,writeTitles,writeCopy};

@@ -5,9 +5,9 @@ const {pipeline}=require('node:stream/promises');
 const {Readable}=require('node:stream');
 const {createCanvas,GlobalFonts}=require('@napi-rs/canvas');
 const film=require('./film.js'), project=require('./project.js');
-const publishing=require('./publishing.cjs');
+const publishing=require('./publishing.cjs'), cover=require('./cover.cjs');
 const ffmpeg=process.env.FFMPEG||'ffmpeg', ffprobe=process.env.FFPROBE||'ffprobe';
-for(const file of [process.env.FILM_FONT,process.env.FILM_FONT_BOLD].filter(Boolean)){
+for(const file of [process.env.FILM_FONT,process.env.FILM_FONT_BOLD,process.env.FILM_FONT_BLACK].filter(Boolean)){
   if(!fs.existsSync(file)||!GlobalFonts.registerFromPath(file,'Film Sans'))throw Error('Cannot register font: '+file);
 }
 function secondsAsSrt(t){
@@ -15,10 +15,17 @@ function secondsAsSrt(t){
   return [Math.floor(ms/3600000),Math.floor(ms/60000)%60,Math.floor(ms/1000)%60]
     .map(x=>String(x).padStart(2,'0')).join(':')+','+String(ms%1000).padStart(3,'0');
 }
-function materials(dir){
+async function materials(dir){
   fs.mkdirSync(dir,{recursive:true});
   publishing.writeCopy(dir,project);
-  publishing.writeCovers(dir,createCanvas,film.coverDesign);
+  await cover.load();
+  for(const problem of cover.check())console.warn('封面 '+problem);
+  // 每个钩子各出一套；主推那套另放在输出目录顶层
+  for(const {id} of project.covers)
+    publishing.writeCovers(path.join(dir,'covers',id),createCanvas,{profiles:project.coverProfiles,format:project.coverFormat,variant:id},cover.paint);
+  fs.cpSync(path.join(dir,'covers',project.cover),dir,{recursive:true});
+  publishing.writeListPreview(path.join(dir,'covers'),createCanvas,project,cover.paint);
+  publishing.writeTitles(dir,project);
   const srt=project.captions.map(([a,b,s],i)=>(i+1)+'\n'+secondsAsSrt(a)+' --> '+secondsAsSrt(b)+'\n'+s).join('\n\n')+'\n';
   fs.writeFileSync(path.join(dir,'captions.srt'),'\ufeff'+srt);
 
@@ -62,7 +69,7 @@ async function movie(input,dest,frames){
     if(!(a>=previous&&b>a&&b<=project.duration&&typeof text==='string'&&text.trim()))throw Error('Invalid caption grid at '+a);
     previous=b;
   }
-  if(mode==='materials'&&input&&!output)materials(input);
+  if(mode==='materials'&&input&&!output)await materials(input);
   else if(mode==='movie'&&input&&output)await movie(input,output,frames);
   else throw Error('Usage: node export.cjs materials OUT_DIR | movie MIXED_AUDIO OUTPUT.mp4');
 })().catch(error=>{console.error(error.message);process.exitCode=1;});

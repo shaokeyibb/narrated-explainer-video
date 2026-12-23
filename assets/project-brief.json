@@ -37,6 +37,8 @@
   },
   "publishing": {
     "platformsAndSurfaces": [],
+    "coverHooks": [],
+    "leadCover": "",
     "destination": "",
     "visibility": "",
     "authorization": ""
