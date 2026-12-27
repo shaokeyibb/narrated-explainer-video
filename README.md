@@ -147,7 +147,7 @@ flowchart LR
 | --- | --- |
 | 了解完整工作流 | [Skill 指令](SKILL.md) |
 | 建立项目并运行模板 | [起步说明](references/starter.md) · [创建工程](scripts/new_project.py) |
-| 剪气口、修字幕、做混音 | [声音与字幕](references/edit-and-sound.md) · [混音工具](scripts/mix_audio.py) |
+| 剪气口、修字幕、做混音 | [声音与字幕](references/edit-and-sound.md) · [混音工具](scripts/mix_audio.py) · [人声对比工具](scripts/compare_voice.py) |
 | 把源词点映射到剪后时间 | [时间映射工具](scripts/map_cues.py) |
 | 设计布局、重点与转场 | [视觉方法](references/visual-direction.md) |
 | 检查完整 MP4 | [验收方法](references/verification.md) · [导出检查工具](scripts/audit_export.py) |
